@@ -61,6 +61,9 @@
   .btn.primary{background:var(--brown);border-color:var(--brown);color:#fff}
   .btn.primary:hover{background:#7a3f18}
   .btn.danger{color:var(--red)}
+  .btn.on{background:var(--brown);border-color:var(--brown);color:#fff}
+  .seg{display:flex;gap:6px;margin:4px 0}
+  .seg .btn{flex:1}
   .movepad{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
   .movepad .btn{padding:6px 0;text-align:center}
   .sub-lab{font-size:12px;color:var(--muted);margin-top:8px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
@@ -138,12 +141,14 @@
     <div id="gizmoBar">
       <button id="modeMove" class="on" title="Move tool (M)">✥ Move</button>
       <button id="modeRotate" title="Rotate tool (T)">⟳ Rotate</button>
+      <button id="multiBtn" title="Tap pieces to add them to the selection or remove them (Shift+click does the same)">☐ Multi-select</button>
     </div>
     <div id="warn">A piece is off the board, so it won't count.</div>
     <div id="hint">
       <button class="x" id="hintClose" aria-label="Hide tips">×</button>
       <b>Click</b> a cracker to select it, then drag the <b>arrows</b> to move it or the <b>rings</b> to turn it.<br>
       <b>Drag</b> empty space to spin the view · <b>right-drag</b> or two fingers to pan · <b>scroll</b> to zoom.<br>
+      <b>Shift+click</b> (or Multi-select) picks several pieces · Ctrl+G groups them.<br>
       Keys: arrows move · Shift+↑/↓ up/down · R rotate · F lay flat · Ctrl+D duplicate · Del delete · Ctrl+Z undo
     </div>
   </div>
@@ -166,8 +171,8 @@
     </div>
 
     <div class="card" id="selCard">
-      <h3>Selected piece</h3>
-      <div id="selNone" class="muted">Nothing selected. Click a cracker in the 3D view.</div>
+      <h3>Selected</h3>
+      <div id="selNone" class="muted">Nothing selected. Click a cracker in the 3D view. Shift+click, or turn on <b>Multi-select</b>, to pick more than one.</div>
       <div id="selBox" style="display:none">
         <div class="sel-name" id="selName"></div>
         <div class="sub-lab">Move</div>
@@ -188,14 +193,37 @@
           <button class="btn" data-rot="z,1" title="Tilt sideways">↻Z</button>
           <button class="btn" data-rot="z,-1">↺Z</button>
         </div>
-        <div class="btns" style="margin-top:6px">
+        <div class="btns" style="margin-top:6px" id="single">
           <button class="btn" id="standUp">Stand up</button>
           <button class="btn" id="layFlat">Lay flat</button>
-          <button class="btn" id="dropTable">Drop to table</button>
         </div>
         <div class="btns" style="margin-top:6px">
-          <button class="btn" id="dup" title="Copies the piece right next to the original">Duplicate</button>
+          <button class="btn" id="dropTable">Drop to table</button>
+          <button class="btn" id="dup" title="Copies the selection right next to the original">Duplicate</button>
           <button class="btn danger" id="del">Delete</button>
+        </div>
+        <div class="sub-lab">Group</div>
+        <div class="btns" style="margin-top:4px">
+          <button class="btn" id="groupBtn" title="Ctrl+G">Group</button>
+          <button class="btn" id="ungroupBtn" title="Ctrl+Shift+G">Ungroup</button>
+        </div>
+        <p class="muted" style="margin:4px 0 0">Grouped pieces get selected, moved, turned and copied together.</p>
+        <div id="reflectBox">
+          <div class="sub-lab">Reflect (mirror)</div>
+          <div class="seg">
+            <button class="btn on" data-axis="x" title="Mirror across a line running front to back">↔ Left / right</button>
+            <button class="btn" data-axis="z" title="Mirror across a line running left to right">⇅ Front / back</button>
+          </div>
+          <div class="field"><span>Line of reflection</span>
+            <select id="mirrorAt">
+              <option value="max">Right / front edge</option>
+              <option value="min">Left / back edge</option>
+              <option value="mid">Middle of selection</option>
+              <option value="center">Center line of board</option>
+            </select></div>
+          <label class="chk"><input type="checkbox" id="mirrorKeep" checked><span>Keep the original (make a mirror-image copy)</span></label>
+          <button class="btn primary" id="reflectBtn">Reflect</button>
+          <p class="muted" style="margin:6px 0 0">The blue sheet shows the line of reflection.</p>
         </div>
       </div>
     </div>
@@ -205,6 +233,7 @@
       <div class="btns">
         <button class="btn" id="undo">↶ Undo</button>
         <button class="btn" id="redo">↷ Redo</button>
+        <button class="btn" id="selAll" title="Ctrl+A">Select all</button>
         <button class="btn danger" id="clearAll">Clear all</button>
       </div>
       <div class="sub-lab">Example builds</div>
@@ -365,7 +394,7 @@ scene.add(sun);
 const board = new THREE.Mesh(new THREE.BoxGeometry(14, 0.12, 14),
   new THREE.MeshStandardMaterial({ color:0xf7efe3, roughness:.9 }));
 board.position.y = -0.06; board.receiveShadow = true; scene.add(board);
-const grid = new THREE.GridHelper(14, 14, 0xa47c58, 0xb99372);
+const grid = new THREE.GridHelper(14, 14, 0x8b4a1f, 0xb99372);
 grid.position.y = 0.002; scene.add(grid);
 const half = new THREE.GridHelper(14, 28, 0xd9c2a8, 0xd9c2a8);
 half.position.y = 0.001; half.material.transparent = true; half.material.opacity = .5; scene.add(half);
@@ -434,7 +463,7 @@ function makePiece(type, pos, quat){
 }
 function removePiece(m){
   const i = pieces.indexOf(m); if (i >= 0) pieces.splice(i,1);
-  group.remove(m); m.material.dispose();
+  if (m.parent) m.parent.remove(m); m.material.dispose();
 }
 
 /* ---------- transform gizmo + selection ---------- */
@@ -445,16 +474,119 @@ scene.add(tc);
 tc.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; if (!e.value) commit(); });
 tc.addEventListener('objectChange', () => scheduleCalc());
 
-let selected = null;
-function select(m){
-  if (selected) selected.material.emissive.setHex(0x000000);
-  selected = m || null;
-  if (selected){ selected.material.emissive.setHex(0x4a3000); tc.attach(selected); }
-  else tc.detach();
-  $('selNone').style.display = selected ? 'none' : '';
-  $('selBox').style.display = selected ? '' : 'none';
-  if (selected){ const t = TYPES[selected.userData.type]; $('selName').textContent = `${t.name} · ${t.note}`; }
+const pivot = new THREE.Group(); scene.add(pivot);   // holds a multi-piece selection while it is moved
+let sel = [];
+let multiMode = false;
+let gidCount = 0;
+const newGid = () => 'g' + Date.now().toString(36) + (gidCount++);
+const target = () => sel.length === 1 ? sel[0] : sel.length ? pivot : null;
+const roundV = v => v.set(r4(v.x), r4(v.y), r4(v.z));
+
+function releasePivot(){
+  for (const m of [...pivot.children]) group.attach(m);
+  pivot.position.set(0,0,0); pivot.quaternion.identity(); pivot.updateMatrixWorld(true);
+  for (const m of pieces){ roundV(m.position); }
 }
+function worldBox(list){
+  scene.updateMatrixWorld(true);
+  const b = new THREE.Box3(), v = new THREE.Vector3();
+  for (const m of list) for (const [x,y] of TYPES[m.userData.type].pts){ v.set(x,y,0).applyMatrix4(m.matrixWorld); b.expandByPoint(v); }
+  return b;
+}
+function setSelection(list){
+  for (const m of sel) m.material.emissive.setHex(0x000000);
+  tc.detach(); releasePivot();
+  sel = [...new Set(list)].filter(m => pieces.includes(m));
+  for (const m of sel) m.material.emissive.setHex(0x4a3000);
+  if (sel.length === 1) tc.attach(sel[0]);
+  else if (sel.length > 1){
+    const c = worldBox(sel).getCenter(new THREE.Vector3());
+    pivot.position.set(Math.round(c.x*2)/2, Math.round(c.y*2)/2, Math.round(c.z*2)/2);  // on the grid, so snapping keeps pieces lined up
+    pivot.updateMatrixWorld(true);
+    for (const m of sel) pivot.attach(m);
+    tc.attach(pivot);
+  }
+  updateSelUI();
+  if (mirrorShown) showMirror(true);
+}
+const withGroup = m => m.userData.g ? pieces.filter(p => p.userData.g === m.userData.g) : [m];
+function select(m){ setSelection(m ? withGroup(m) : []); }
+function toggleSel(m){
+  const grp = withGroup(m);
+  const isIn = grp.every(p => sel.includes(p));
+  setSelection(isIn ? sel.filter(p => !grp.includes(p)) : sel.concat(grp));
+}
+function isOneGroup(){ return sel.length > 1 && !!sel[0].userData.g && sel.every(p => p.userData.g === sel[0].userData.g) && withGroup(sel[0]).length === sel.length; }
+function updateSelUI(){
+  const n = sel.length;
+  $('selNone').style.display = n ? 'none' : '';
+  $('selBox').style.display = n ? '' : 'none';
+  if (!n) return;
+  const area = sel.reduce((s,m) => s + TYPES[m.userData.type].area, 0);
+  if (n === 1){ const t = TYPES[sel[0].userData.type]; $('selName').textContent = `${t.name} · ${t.note}`; }
+  else $('selName').textContent = `${isOneGroup() ? 'Group of ' + n + ' pieces' : n + ' pieces selected'} · ${fmt(area)} squares`;
+  $('single').style.display = n === 1 ? '' : 'none';
+  $('groupBtn').disabled = n < 2 || isOneGroup();
+  $('ungroupBtn').disabled = !sel.some(p => p.userData.g);
+}
+function groupSel(){ if (sel.length < 2) return; const g = newGid(); sel.forEach(m => m.userData.g = g); updateSelUI(); commit(); }
+function ungroupSel(){ if (!sel.some(p => p.userData.g)) return; sel.forEach(m => delete m.userData.g); updateSelUI(); commit(); }
+$('groupBtn').onclick = groupSel;
+$('ungroupBtn').onclick = ungroupSel;
+$('selAll').onclick = () => setSelection(pieces.slice());
+$('multiBtn').onclick = () => { multiMode = !multiMode; $('multiBtn').classList.toggle('on', multiMode); $('multiBtn').textContent = (multiMode ? '☑' : '☐') + ' Multi-select'; };
+
+/* ---------- reflection ---------- */
+let reflAxis = 'x', mirrorShown = false, mirrorTimer = null;
+const mirrorMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 5),
+  new THREE.MeshBasicMaterial({ color:0x2f78c4, transparent:true, opacity:.16, side:THREE.DoubleSide, depthWrite:false }));
+mirrorMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mirrorMesh.geometry), new THREE.LineBasicMaterial({ color:0x2f78c4 })));
+mirrorMesh.visible = false; mirrorMesh.renderOrder = 3; scene.add(mirrorMesh);
+function mirrorAt(){
+  const mode = $('mirrorAt').value, a = reflAxis;
+  if (mode === 'center' || !sel.length) return 0;
+  const b = worldBox(sel);
+  return mode === 'max' ? b.max[a] : mode === 'min' ? b.min[a] : (b.min[a] + b.max[a]) / 2;
+}
+function showMirror(on){
+  mirrorShown = on;
+  mirrorMesh.visible = on && sel.length > 0;
+  if (!mirrorMesh.visible) return;
+  const c = mirrorAt();
+  if (reflAxis === 'x'){ mirrorMesh.rotation.set(0, Math.PI/2, 0); mirrorMesh.position.set(c, 2.5, 0); }
+  else { mirrorMesh.rotation.set(0, 0, 0); mirrorMesh.position.set(0, 2.5, c); }
+}
+function flashMirror(){ clearTimeout(mirrorTimer); showMirror(true); mirrorTimer = setTimeout(() => { if (!rbHover) showMirror(false); }, 2200); }
+let rbHover = false;
+$('reflectBox').addEventListener('mouseenter', () => { rbHover = true; clearTimeout(mirrorTimer); showMirror(true); });
+$('reflectBox').addEventListener('mouseleave', () => { rbHover = false; flashMirror(); });
+document.querySelectorAll('[data-axis]').forEach(b => b.onclick = () => {
+  reflAxis = b.dataset.axis;
+  document.querySelectorAll('[data-axis]').forEach(x => x.classList.toggle('on', x === b));
+  flashMirror();
+});
+$('mirrorAt').onchange = flashMirror;
+function reflect(){
+  if (!sel.length) return;
+  const keep = $('mirrorKeep').checked, a = reflAxis, c = mirrorAt();
+  const list = sel.slice();
+  setSelection([]);                       // pieces go back to world space
+  const S = new THREE.Matrix4().makeScale(a === 'x' ? -1 : 1, 1, a === 'z' ? -1 : 1);
+  const F = new THREE.Matrix4().makeScale(1, 1, -1);   // flip the cracker over so the result is a real turn, not a mirror matrix
+  const ids = {}, out = [];
+  for (const m of list){
+    const p = m.position.clone(); p[a] = 2*c - p[a]; roundV(p);
+    const R = S.clone().multiply(new THREE.Matrix4().makeRotationFromQuaternion(m.quaternion)).multiply(F);
+    const q = new THREE.Quaternion().setFromRotationMatrix(R).normalize();
+    if (keep){
+      const n = makePiece(m.userData.type, p, q);
+      if (m.userData.g) n.userData.g = ids[m.userData.g] || (ids[m.userData.g] = newGid());
+      out.push(n);
+    } else { m.position.copy(p); m.quaternion.copy(q); out.push(m); }
+  }
+  setSelection(out); flashMirror(); changed();
+}
+$('reflectBtn').onclick = reflect;
 
 function setMode(mode){
   tc.setMode(mode);
@@ -475,7 +607,8 @@ renderer.domElement.addEventListener('pointerup', e => {
   ndc.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects(pieces, false)[0];
-  select(hit ? hit.object : null);
+  if (e.shiftKey || e.ctrlKey || e.metaKey || multiMode){ if (hit) toggleSel(hit.object); }
+  else select(hit ? hit.object : null);
 });
 
 function step(){ const v = $('snap').value; return v === 'off' ? 0.1 : +v; }
@@ -488,38 +621,42 @@ $('snap').onchange = () => { applySnap(); saveSettings(); };
 $('rotStep').onchange = () => { applySnap(); saveSettings(); };
 
 function moveSel(axis, dir){
-  if (!selected) return;
-  selected.position[axis] = +(selected.position[axis] + dir*step()).toFixed(4);
+  const t = target(); if (!t) return;
+  t.position[axis] = +(t.position[axis] + dir*step()).toFixed(4);
   changed();
 }
 function rotSel(axis, dir){
-  if (!selected) return;
+  const t = target(); if (!t) return;
   const ax = new THREE.Vector3(axis==='x'?1:0, axis==='y'?1:0, axis==='z'?1:0);
-  selected.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, dir * +$('rotStep').value * D));
+  t.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, dir * +$('rotStep').value * D));
   changed();
 }
 document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { const [a,d] = b.dataset.move.split(','); moveSel(a, +d); });
 document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { const [a,d] = b.dataset.rot.split(','); rotSel(a, +d); });
 
-function dropToTable(m){
-  m.updateMatrixWorld(true);
-  const pts = TYPES[m.userData.type].pts; let mn = 1e9; const v = new THREE.Vector3();
-  for (const [x,y] of pts){ v.set(x,y,0).applyMatrix4(m.matrixWorld); mn = Math.min(mn, v.y); }
-  m.position.y = +(m.position.y - mn).toFixed(4);
+function dropToTable(){
+  const t = target(); if (!t) return;
+  t.position.y = +(t.position.y - worldBox(sel).min.y).toFixed(4);
 }
-$('standUp').onclick = () => { if (!selected) return; selected.quaternion.identity(); dropToTable(selected); changed(); };
-$('layFlat').onclick = () => { if (!selected) return; selected.quaternion.setFromEuler(new THREE.Euler(-90*D,0,0)); dropToTable(selected); changed(); };
-$('dropTable').onclick = () => { if (!selected) return; dropToTable(selected); changed(); };
+$('standUp').onclick = () => { if (sel.length !== 1) return; sel[0].quaternion.identity(); dropToTable(); changed(); };
+$('layFlat').onclick = () => { if (sel.length !== 1) return; sel[0].quaternion.setFromEuler(new THREE.Euler(-90*D,0,0)); dropToTable(); changed(); };
+$('dropTable').onclick = () => { if (!sel.length) return; dropToTable(); changed(); };
 function duplicate(){
-  if (!selected) return;
-  const t = TYPES[selected.userData.type];
-  const off = new THREE.Vector3(t.w, 0, 0).applyQuaternion(selected.quaternion);
-  const p = selected.position.clone().add(off);
-  p.set(+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4));
-  const m = makePiece(selected.userData.type, p, selected.quaternion);
-  select(m); changed();
+  if (!sel.length) return;
+  scene.updateMatrixWorld(true);
+  let off;
+  if (sel.length === 1){ const t = TYPES[sel[0].userData.type]; off = new THREE.Vector3(t.w, 0, 0).applyQuaternion(sel[0].getWorldQuaternion(new THREE.Quaternion())); }
+  else { const b = worldBox(sel); off = new THREE.Vector3(Math.ceil((b.max.x - b.min.x) * 2) / 2 + 0.5, 0, 0); }
+  const ids = {};
+  const copies = sel.map(m => {
+    const p = roundV(m.getWorldPosition(new THREE.Vector3()).add(off));
+    const c = makePiece(m.userData.type, p, m.getWorldQuaternion(new THREE.Quaternion()));
+    if (m.userData.g && sel.length > 1) c.userData.g = ids[m.userData.g] || (ids[m.userData.g] = newGid());
+    return c;
+  });
+  setSelection(copies); changed();
 }
-function deleteSel(){ if (!selected) return; const m = selected; select(null); removePiece(m); changed(); }
+function deleteSel(){ if (!sel.length) return; const list = sel.slice(); setSelection([]); list.forEach(removePiece); changed(); }
 $('dup').onclick = duplicate;
 $('del').onclick = deleteSel;
 
@@ -534,14 +671,22 @@ function addNew(type){
 /* ---------- history / saving ---------- */
 const r4 = n => +n.toFixed(4);
 function serialize(){
-  return pieces.map(m => ({ t:m.userData.type, p:m.position.toArray().map(r4), q:m.quaternion.toArray().map(n => +n.toFixed(6)) }));
+  scene.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), q = new THREE.Quaternion();
+  return pieces.map(m => {
+    m.getWorldPosition(v); m.getWorldQuaternion(q);
+    const d = { t:m.userData.type, p:v.toArray().map(r4), q:q.toArray().map(n => +n.toFixed(6)) };
+    if (m.userData.g) d.g = m.userData.g;
+    return d;
+  });
 }
 function loadBuild(arr){
-  select(null);
+  setSelection([]);
   while (pieces.length) removePiece(pieces[pieces.length-1]);
   for (const d of (Array.isArray(arr) ? arr : [])) {
     if (!TYPES[d.t] || !Array.isArray(d.p) || !Array.isArray(d.q)) continue;
-    makePiece(d.t, new THREE.Vector3(...d.p), new THREE.Quaternion(...d.q).normalize());
+    const m = makePiece(d.t, new THREE.Vector3(...d.p), new THREE.Quaternion(...d.q).normalize());
+    if (typeof d.g === 'string') m.userData.g = d.g;
   }
   scheduleCalc(true);
 }
@@ -585,12 +730,12 @@ function houseTpl(){
     a.push(P('square', u, .5, side));
     a.push(P('square', side, .5, u, 0, 90, 0));
   }
-  for (const z of [-1,1]) { a.push(P('tri', .5, 1.5, z)); a.push(P('tri', -.5, 1.5, z, 0, 0, 90)); }
+  for (const z of [-1,1]) { a.push({ ...P('tri', .5, 1.5, z), g:'roof' }); a.push({ ...P('tri', -.5, 1.5, z, 0, 0, 90), g:'roof' }); }
   for (const z of [-.5,.5]) {
-    a.push(PB('square', [ .5*s,  2-.5*s,  z], [0,0,1], [-s,s,0]));
-    a.push(PB('half',   [ 1.25*s,2-1.25*s,z], [0,0,1], [-s,s,0]));
-    a.push(PB('square', [-.5*s,  2-.5*s,  z], [0,0,1], [ s,s,0]));
-    a.push(PB('half',   [-1.25*s,2-1.25*s,z], [0,0,1], [ s,s,0]));
+    a.push({ ...PB('square', [ .5*s,  2-.5*s,  z], [0,0,1], [-s,s,0]), g:'roof' });
+    a.push({ ...PB('half',   [ 1.25*s,2-1.25*s,z], [0,0,1], [-s,s,0]), g:'roof' });
+    a.push({ ...PB('square', [-.5*s,  2-.5*s,  z], [0,0,1], [ s,s,0]), g:'roof' });
+    a.push({ ...PB('half',   [-1.25*s,2-1.25*s,z], [0,0,1], [ s,s,0]), g:'roof' });
   }
   return a;
 }
@@ -615,6 +760,7 @@ spaceMesh.count = 0; spaceMesh.renderOrder = 2; scene.add(spaceMesh);
 
 let lastVol = 0, offBoard = false;
 function computeVolume(){
+  scene.updateMatrixWorld(true);
   solid.fill(0); outside.fill(0);
   const tableFloor = $('tableFloor').checked;
   if (tableFloor) for (let k=0;k<NZ;k++) for (let i=0;i<NX;i++) solid[i + SZ*k] = 1;
@@ -763,15 +909,17 @@ window.addEventListener('keydown', e => {
   if (mod && k.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
   if (mod && k.toLowerCase() === 'd'){ e.preventDefault(); duplicate(); return; }
+  if (mod && k.toLowerCase() === 'a'){ e.preventDefault(); setSelection(pieces.slice()); return; }
+  if (mod && k.toLowerCase() === 'g'){ e.preventDefault(); e.shiftKey ? ungroupSel() : groupSel(); return; }
   if (mod) return;
   const map = { ArrowLeft:['x',-1], ArrowRight:['x',1], ArrowUp: e.shiftKey ? ['y',1] : ['z',-1], ArrowDown: e.shiftKey ? ['y',-1] : ['z',1], PageUp:['y',1], PageDown:['y',-1] };
-  if (map[k] && selected){ e.preventDefault(); moveSel(...map[k]); return; }
-  if (k === 'Delete' || k === 'Backspace'){ if (selected){ e.preventDefault(); deleteSel(); } return; }
+  if (map[k] && sel.length){ e.preventDefault(); moveSel(...map[k]); return; }
+  if (k === 'Delete' || k === 'Backspace'){ if (sel.length){ e.preventDefault(); deleteSel(); } return; }
   if (k === 'r' || k === 'R'){ rotSel('y', e.shiftKey ? -1 : 1); return; }
   if (k === 'f' || k === 'F'){ rotSel('x', -1); return; }
   if (k === 'm' || k === 'M'){ setMode('translate'); return; }
   if (k === 't' || k === 'T'){ setMode('rotate'); return; }
-  if (k === 'Escape'){ select(null); }
+  if (k === 'Escape'){ setSelection([]); }
 });
 
 /* ---------- files ---------- */
@@ -794,10 +942,10 @@ $('fileIn').onchange = async e => {
   e.target.value = '';
 };
 function snapshot(){
-  const was = selected; select(null); tc.visible = false;
+  const was = sel.slice(); setSelection([]); tc.visible = false; const mv = mirrorMesh.visible; mirrorMesh.visible = false;
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
-  tc.visible = true; if (was) select(was);
+  tc.visible = true; mirrorMesh.visible = mv; if (was.length) setSelection(was);
   return url;
 }
 $('savePic').onclick = async () => { const blob = await (await fetch(snapshot())).blob(); download(`gingerbread-${teamSlug()}.png`, blob); };
