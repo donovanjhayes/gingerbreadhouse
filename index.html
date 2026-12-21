@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gingerbread House Budget Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fbf3e6; --card:#fffdf9; --ink:#3b2414; --muted:#7d6553; --line:#ead9c4;
+    --brown:#8b4a1f; --brown-2:#b36a33; --red:#c8443c; --mint:#2f8a5a; --blue:#2f78c4;
+    --shadow:0 1px 2px rgba(80,40,10,.08),0 4px 14px rgba(80,40,10,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Atkinson Hyperlegible",system-ui,Verdana,sans-serif;font-size:15px}
+  h1,h2,h3{font-family:Fredoka,"Atkinson Hyperlegible",Verdana,sans-serif;margin:0}
+  button,input,select,textarea{font:inherit;color:inherit}
+  header{display:flex;align-items:center;gap:18px;padding:10px 18px;background:var(--brown);color:#fff7ec;flex-wrap:wrap}
+  header h1{font-size:22px;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:13px;opacity:.85}
+  nav{margin-left:auto;display:flex;gap:6px}
+  nav button{background:transparent;border:2px solid rgba(255,247,236,.45);color:#fff7ec;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700}
+  nav button.active{background:#fff7ec;color:var(--brown);border-color:#fff7ec}
+  .tab{display:none}
+  .tab.active{display:flex}
+  #tab-build{height:calc(100vh - 58px);min-height:520px}
+  #viewport{position:relative;flex:1;min-width:0;background:#f6ead8}
+  #viewport canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hint{position:absolute;left:12px;bottom:12px;background:rgba(255,253,249,.92);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px;line-height:1.45;max-width:420px;box-shadow:var(--shadow)}
+  #hint b{color:var(--brown)}
+  #hint .x{float:right;border:none;background:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0 0 0 8px}
+  #gizmoBar{position:absolute;top:12px;left:12px;display:flex;gap:6px}
+  #gizmoBar button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;box-shadow:var(--shadow)}
+  #gizmoBar button.on{background:var(--brown);color:#fff;border-color:var(--brown)}
+  #warn{position:absolute;top:12px;right:12px;background:#fff1ef;color:var(--red);border:1px solid #f1c4bf;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;display:none}
+  aside{width:360px;flex:none;overflow-y:auto;padding:12px;border-left:1px solid var(--line);background:var(--bg)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .card h3{font-size:16px;margin-bottom:8px;color:var(--brown)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .lab{color:var(--muted);font-size:13.5px}
+  .row .val{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .row.big .val{font-size:19px}
+  .neg{color:var(--red)} .pos{color:var(--mint)}
+  .calc{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #status{margin-top:8px;padding:7px 10px;border-radius:8px;font-size:13px;line-height:1.4;background:#f4efe8}
+  #status.ok{background:#e8f5ed;color:#1f6b43}
+  #status.bad{background:#fdecea;color:#9c2f28}
+  .palette{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .palette button{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 4px;cursor:pointer;font-size:12px;line-height:1.2}
+  .palette button:hover{border-color:var(--brown-2);background:#fff8ef}
+  .palette svg{width:40px;height:30px}
+  .palette small{color:var(--muted)}
+  .btns{display:flex;flex-wrap:wrap;gap:6px}
+  .btn{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;font-weight:700}
+  .btn:hover:not(:disabled){border-color:var(--brown-2);background:#fff8ef}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn.primary{background:var(--brown);border-color:var(--brown);color:#fff}
+  .btn.primary:hover{background:#7a3f18}
+  .btn.danger{color:var(--red)}
+  .movepad{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+  .movepad .btn{padding:6px 0;text-align:center}
+  .sub-lab{font-size:12px;color:var(--muted);margin-top:8px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .sel-name{font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  label.chk{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13.5px;cursor:pointer}
+  label.chk input{margin-top:3px}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;font-size:13.5px}
+  .field select,.field input{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:#fff}
+  #aes{width:70px;text-align:right}
+  table.counts{width:100%;border-collapse:collapse;font-size:13px}
+  table.counts td{padding:3px 0;border-bottom:1px dashed var(--line)}
+  table.counts td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  /* form + board tabs */
+  .page{flex-direction:column;max-width:980px;margin:0 auto;padding:18px;width:100%}
+  .page .card{padding:18px}
+  .page h2{font-size:22px;color:var(--brown);margin-bottom:6px}
+  .rules{margin:6px 0 0;padding-left:20px;line-height:1.6}
+  .formgrid{display:grid;grid-template-columns:260px 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .formgrid > label{padding:10px 12px;background:#fbf5ec;border-bottom:1px solid var(--line);font-size:14px}
+  .formgrid > div{padding:6px;border-bottom:1px solid var(--line)}
+  .formgrid > :nth-last-child(-n+2){border-bottom:none}
+  .formgrid input,.formgrid textarea{width:100%;border:1px solid transparent;border-radius:6px;padding:6px 8px;background:transparent;resize:vertical}
+  .formgrid input:focus,.formgrid textarea:focus{border-color:var(--brown-2);background:#fff;outline:none}
+  .auto{font-size:12.5px;color:var(--mint);padding:2px 8px}
+  table.grid{width:100%;border-collapse:collapse;font-size:14px}
+  table.grid th,table.grid td{border:1px solid var(--line);padding:6px;text-align:center}
+  table.grid th{background:#fbf5ec;font-weight:700}
+  table.grid input{width:100%;border:none;background:transparent;text-align:center;padding:4px}
+  table.grid input:focus{outline:2px solid var(--brown-2);background:#fff}
+  table.grid td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.grid tr.first td{background:#fff6d8}
+  .note{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.5}
+  #printSheet{display:none}
+  @media (max-width:860px){
+    #tab-build{flex-direction:column;height:auto}
+    #viewport{height:62vh;flex:none}
+    aside{width:100%;border-left:none;border-top:1px solid var(--line)}
+    .formgrid{grid-template-columns:1fr}
+    header h1{font-size:19px}
+  }
+  @page{margin:14mm}
+  @media print{
+    body > *:not(#printSheet){display:none !important}
+    #printSheet{display:block;font-size:12.5px;color:#000}
+    #printSheet h1{font-size:20px;margin-bottom:6px}
+    #printSheet table{width:100%;border-collapse:collapse;margin:8px 0}
+    #printSheet td,#printSheet th{border:1px solid #444;padding:6px;vertical-align:top}
+    #printSheet img{max-width:100%;max-height:300px;display:block;margin:8px auto;border:1px solid #ccc}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏠 Gingerbread House Budget Builder</h1>
+    <div class="sub">Each graham cracker square costs $10,000 · each cubic graham cracker of enclosed space is worth $100,000</div>
+  </div>
+  <nav>
+    <button data-tab="build" class="active">Build</button>
+    <button data-tab="form">Team Form</button>
+    <button data-tab="board">Class Scoreboard</button>
+  </nav>
+</header>
+
+<!-- ============ BUILD TAB ============ -->
+<section id="tab-build" class="tab active">
+  <div id="viewport">
+    <div id="gizmoBar">
+      <button id="modeMove" class="on" title="Move tool (M)">✥ Move</button>
+      <button id="modeRotate" title="Rotate tool (T)">⟳ Rotate</button>
+    </div>
+    <div id="warn">A piece is off the board, so it won't count.</div>
+    <div id="hint">
+      <button class="x" id="hintClose" aria-label="Hide tips">×</button>
+      <b>Click</b> a cracker to select it, then drag the <b>arrows</b> to move it or the <b>rings</b> to turn it.<br>
+      <b>Drag</b> empty space to spin the view · <b>right-drag</b> or two fingers to pan · <b>scroll</b> to zoom.<br>
+      Keys: arrows move · Shift+↑/↓ up/down · R rotate · F lay flat · Ctrl+D duplicate · Del delete · Ctrl+Z undo
+    </div>
+  </div>
+  <aside>
+    <div class="card">
+      <h3>Budget</h3>
+      <div class="row"><span class="lab">Graham cracker used</span><span class="val"><span id="areaExact">0</span> squares</span></div>
+      <div class="row"><span class="lab">Cost<br><span class="calc" id="costCalc">0 squares × $10,000</span></span><span class="val neg" id="cost">$0</span></div>
+      <div class="row"><span class="lab">Enclosed space<br><span class="calc" id="volCalc">0 cubic GC × $100,000</span></span><span class="val pos" id="value">$0</span></div>
+      <div class="row big"><span class="lab">Profit (value − cost)</span><span class="val" id="profit">$0</span></div>
+      <div class="row"><span class="lab">Aesthetics average (1–10)</span><span class="val"><input id="aes" type="number" min="1" max="10" step="0.1" placeholder="—"> = <span id="aesPct">—</span></span></div>
+      <div class="row big"><span class="lab">Final score<br><span class="calc">profit × aesthetics %</span></span><span class="val" id="final">—</span></div>
+      <div id="status">Add some graham crackers to start.</div>
+    </div>
+
+    <div class="card">
+      <h3>Add graham crackers</h3>
+      <div class="palette" id="palette"></div>
+      <p class="muted" style="margin:8px 0 0">Cut pieces cost part of a square. The total is rounded <b>up</b> to whole squares.</p>
+    </div>
+
+    <div class="card" id="selCard">
+      <h3>Selected piece</h3>
+      <div id="selNone" class="muted">Nothing selected. Click a cracker in the 3D view.</div>
+      <div id="selBox" style="display:none">
+        <div class="sel-name" id="selName"></div>
+        <div class="sub-lab">Move</div>
+        <div class="movepad">
+          <button class="btn" data-move="x,-1" title="Left">X−</button>
+          <button class="btn" data-move="x,1" title="Right">X+</button>
+          <button class="btn" data-move="y,1" title="Up">Up</button>
+          <button class="btn" data-move="y,-1" title="Down">Down</button>
+          <button class="btn" data-move="z,-1" title="Back">Z−</button>
+          <button class="btn" data-move="z,1" title="Forward">Z+</button>
+        </div>
+        <div class="sub-lab">Turn</div>
+        <div class="movepad">
+          <button class="btn" data-rot="x,1" title="Tip forward/back">↻X</button>
+          <button class="btn" data-rot="x,-1">↺X</button>
+          <button class="btn" data-rot="y,1" title="Spin around">↻Y</button>
+          <button class="btn" data-rot="y,-1">↺Y</button>
+          <button class="btn" data-rot="z,1" title="Tilt sideways">↻Z</button>
+          <button class="btn" data-rot="z,-1">↺Z</button>
+        </div>
+        <div class="btns" style="margin-top:6px">
+          <button class="btn" id="standUp">Stand up</button>
+          <button class="btn" id="layFlat">Lay flat</button>
+          <button class="btn" id="dropTable">Drop to table</button>
+        </div>
+        <div class="btns" style="margin-top:6px">
+          <button class="btn" id="dup" title="Copies the piece right next to the original">Duplicate</button>
+          <button class="btn danger" id="del">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Build tools</h3>
+      <div class="btns">
+        <button class="btn" id="undo">↶ Undo</button>
+        <button class="btn" id="redo">↷ Redo</button>
+        <button class="btn danger" id="clearAll">Clear all</button>
+      </div>
+      <div class="sub-lab">Example builds</div>
+      <div class="btns" style="margin-top:4px">
+        <button class="btn" id="tplCube">2×2×2 box</button>
+        <button class="btn" id="tplHouse">Peaked-roof house</button>
+      </div>
+      <div class="sub-lab">Files</div>
+      <div class="btns" style="margin-top:4px">
+        <button class="btn" id="saveFile">Save build</button>
+        <button class="btn" id="openFile">Open build</button>
+        <button class="btn" id="savePic">Save picture</button>
+        <button class="btn primary" id="printBtn">Print form</button>
+        <input type="file" id="fileIn" accept=".json,application/json" hidden>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Settings</h3>
+      <div class="field"><span>Move step</span>
+        <select id="snap"><option value="0.5">½ square</option><option value="0.25">¼ square</option><option value="0.1">0.1 square</option><option value="off">Free (no snap)</option></select></div>
+      <div class="field"><span>Turn step</span>
+        <select id="rotStep"><option value="15">15°</option><option value="45">45°</option><option value="90" selected>90°</option></select></div>
+      <label class="chk"><input type="checkbox" id="tableFloor" checked><span>The table counts as the floor (no cracker floor needed)</span></label>
+      <label class="chk"><input type="checkbox" id="showSpace" checked><span>Show the enclosed space (blue cubes)</span></label>
+      <label class="chk"><input type="checkbox" id="xray"><span>See-through crackers (to look inside)</span></label>
+      <p class="muted" style="margin:6px 0 0">Gaps up to about 0.15 of a square count as sealed, as if filled with icing.</p>
+    </div>
+
+    <div class="card">
+      <h3>Pieces in your build</h3>
+      <table class="counts" id="counts"></table>
+    </div>
+  </aside>
+</section>
+
+<!-- ============ TEAM FORM TAB ============ -->
+<section id="tab-form" class="tab page">
+  <div class="card">
+    <h2>Gingerbread House Competition</h2>
+    <ul class="rules">
+      <li><b>Graham cracker square</b> (rounded up) = <b>$10,000</b> each</li>
+      <li><b>Cubic graham cracker</b> (enclosed space, rounded to nearest 0.5 cubic graham cracker) = <b>$100,000</b> each</li>
+      <li><b>Aesthetics score</b>: averaged across the class, scale of 1 to 10 (10 is best), then converted to a percentage</li>
+    </ul>
+    <p class="note">Sprinkles, marshmallows, icing mix and pretzel sticks are free for every team.</p>
+  </div>
+  <div class="card">
+    <div class="formgrid">
+      <label for="f-num">Team Number</label><div><input id="f-num" data-f type="number" min="1" max="8"></div>
+      <label for="f-name">Team Name</label><div><input id="f-name" data-f></div>
+      <label for="f-members">Team Members' names</label><div><textarea id="f-members" data-f rows="3"></textarea></div>
+      <label for="f-squares">How many graham cracker squares did your team need?</label><div><input id="f-squares" data-f><div class="auto" id="f-auto"></div></div>
+      <label for="f-space">How are you going to maximize the enclosed space?</label><div><textarea id="f-space" data-f rows="3"></textarea></div>
+      <label for="f-look">What are you planning to do to make your build look aesthetically pleasing?</label><div><textarea id="f-look" data-f rows="3"></textarea></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--brown)">Rate the other teams' aesthetics (how it looks), 1 to 10, where 10 is best</h3>
+    <table class="grid" style="margin-top:10px"><tr id="rateHead"></tr><tr id="rateRow"></tr></table>
+    <div class="btns" style="margin-top:14px"><button class="btn primary" id="printBtn2">Print form</button></div>
+  </div>
+</section>
+
+<!-- ============ SCOREBOARD TAB ============ -->
+<section id="tab-board" class="tab page">
+  <div class="card">
+    <h2>Class Scoreboard</h2>
+    <p class="note" style="margin-top:0">Type in each team's numbers. Squares are rounded up, and space is rounded to the nearest 0.5. Final score = profit × aesthetics %.</p>
+    <div style="overflow-x:auto">
+    <table class="grid" id="board">
+      <thead><tr><th>Team</th><th>Name</th><th>Squares</th><th>Space (cubic GC)</th><th>Aesthetics avg</th><th>Cost</th><th>Value</th><th>Profit</th><th>Final score</th><th>Rank</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn primary" id="fillMine">Copy my build into my team's row</button>
+      <button class="btn danger" id="clearBoard">Clear scoreboard</button>
+    </div>
+    <p class="note">“Copy my build” uses the team number from the Team Form tab.</p>
+  </div>
+</section>
+
+<div id="printSheet"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+const D = Math.PI/180;
+const money = n => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const fmt = (n, d=2) => (+n.toFixed(d)).toString();
+
+/* ---------- piece types (local XY plane, 1 unit = 1 graham cracker square) ---------- */
+const TYPES = {
+  square: { name:'Square',            note:'1 square',   area:1,    pts:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]] },
+  half:   { name:'Half (1 × ½)',      note:'½ square',   area:.5,   pts:[[-.5,-.25],[.5,-.25],[.5,.25],[-.5,.25]] },
+  sheet:  { name:'Full sheet (2 × 1)',note:'2 squares',  area:2,    pts:[[-1,-.5],[1,-.5],[1,.5],[-1,.5]] },
+  tri:    { name:'Corner triangle',   note:'½ square',   area:.5,   pts:[[-.5,-.5],[.5,-.5],[-.5,.5]] },
+  peak:   { name:'Peak triangle',     note:'¼ square',   area:.25,  pts:[[-.5,-.25],[.5,-.25],[0,.25]] },
+};
+for (const t of Object.values(TYPES)) {
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  for (const [x,y] of t.pts){ mnx=Math.min(mnx,x);mxx=Math.max(mxx,x);mny=Math.min(mny,y);mxy=Math.max(mxy,y); }
+  t.w = mxx-mnx; t.h = mxy-mny;
+  t.edges = t.pts.map((a,i)=>{ const b=t.pts[(i+1)%t.pts.length]; const ex=b[0]-a[0], ey=b[1]-a[1], L=Math.hypot(ex,ey);
+    const nx=ey/L, ny=-ex/L; return [nx,ny,-(nx*a[0]+ny*a[1])]; });
+}
+const THICK = 0.06;
+
+/* ---------- palette ---------- */
+const pal = $('palette');
+for (const [key,t] of Object.entries(TYPES)) {
+  const b = document.createElement('button');
+  const s = 12, ox = 20, oy = 15;
+  const poly = t.pts.map(([x,y]) => `${ox + x*s*(key==='sheet'?0.9:1.6)},${oy - y*s*(key==='sheet'?0.9:1.6)}`).join(' ');
+  b.innerHTML = `<svg viewBox="0 0 40 30"><polygon points="${poly}" fill="#d39a5b" stroke="#7a4520" stroke-width="1.2"/></svg>${t.name}<small>${t.note}</small>`;
+  b.title = `Add a ${t.name.toLowerCase()} (${t.note})`;
+  b.onclick = () => addNew(key);
+  pal.appendChild(b);
+}
+
+/* ---------- three.js scene ---------- */
+const vp = $('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+vp.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf6ead8);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+camera.position.set(6.5, 6, 9);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 1, 0);
+orbit.enableDamping = true;
+orbit.maxPolarAngle = Math.PI * 0.49;
+orbit.minDistance = 2; orbit.maxDistance = 40;
+orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xfff6e8, 0x9a7a5a, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(6, 12, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-9, right:9, top:9, bottom:-9, near:1, far:40 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// cake board 14 x 14 with 1-square grid
+const board = new THREE.Mesh(new THREE.BoxGeometry(14, 0.12, 14),
+  new THREE.MeshStandardMaterial({ color:0xf7efe3, roughness:.9 }));
+board.position.y = -0.06; board.receiveShadow = true; scene.add(board);
+const grid = new THREE.GridHelper(14, 14, 0xa47c58, 0xb99372);
+grid.position.y = 0.002; scene.add(grid);
+const half = new THREE.GridHelper(14, 28, 0xd9c2a8, 0xd9c2a8);
+half.position.y = 0.001; half.material.transparent = true; half.material.opacity = .5; scene.add(half);
+
+function resize(){
+  const r = vp.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  renderer.setSize(r.width, r.height);
+  camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(vp);
+
+/* ---------- graham cracker texture ---------- */
+function makeTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0,0,256,256);
+  grd.addColorStop(0,'#dba466'); grd.addColorStop(1,'#c98b4d');
+  g.fillStyle = grd; g.fillRect(0,0,256,256);
+  for (let i=0;i<1600;i++){
+    g.fillStyle = Math.random() < .55 ? `rgba(120,65,25,${Math.random()*.2})` : `rgba(245,210,160,${Math.random()*.22})`;
+    const s = 1 + Math.random()*2.5; g.fillRect(Math.random()*256, Math.random()*256, s, s);
+  }
+  g.strokeStyle = 'rgba(105,55,20,.6)'; g.lineWidth = 6; g.strokeRect(3,3,250,250);
+  g.fillStyle = 'rgba(90,45,15,.55)';
+  for (const [x,y] of [[64,64],[128,64],[192,64],[96,128],[160,128],[64,192],[128,192],[192,192]]) {
+    g.beginPath(); g.arc(x,y,6.5,0,Math.PI*2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.offset.set(.5,.5);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const tex = makeTexture();
+const baseMat = new THREE.MeshStandardMaterial({ map:tex, roughness:.85, metalness:0 });
+const edgeMat = new THREE.LineBasicMaterial({ color:0x6e3c18, transparent:true, opacity:.55 });
+
+const geoCache = {};
+function geoFor(type){
+  if (geoCache[type]) return geoCache[type];
+  const s = new THREE.Shape();
+  TYPES[type].pts.forEach(([x,y],i) => i ? s.lineTo(x,y) : s.moveTo(x,y));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth:THICK, bevelEnabled:false });
+  g.translate(0,0,-THICK/2);
+  return geoCache[type] = { g, e:new THREE.EdgesGeometry(g, 30) };
+}
+
+/* ---------- pieces ---------- */
+const group = new THREE.Group(); scene.add(group);
+const pieces = [];
+function makePiece(type, pos, quat){
+  const { g, e } = geoFor(type);
+  const m = new THREE.Mesh(g, baseMat.clone());
+  m.castShadow = m.receiveShadow = true;
+  m.userData.type = type;
+  m.add(new THREE.LineSegments(e, edgeMat));
+  if (pos) m.position.copy(pos);
+  if (quat) m.quaternion.copy(quat);
+  if ($('xray').checked){ m.material.transparent = true; m.material.opacity = .35; m.material.depthWrite = false; }
+  group.add(m); pieces.push(m);
+  return m;
+}
+function removePiece(m){
+  const i = pieces.indexOf(m); if (i >= 0) pieces.splice(i,1);
+  group.remove(m); m.material.dispose();
+}
+
+/* ---------- transform gizmo + selection ---------- */
+const tc = new TransformControls(camera, renderer.domElement);
+tc.setSize(0.9);
+tc.setSpace('world');
+scene.add(tc);
+tc.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; if (!e.value) commit(); });
+tc.addEventListener('objectChange', () => scheduleCalc());
+
+let selected = null;
+function select(m){
+  if (selected) selected.material.emissive.setHex(0x000000);
+  selected = m || null;
+  if (selected){ selected.material.emissive.setHex(0x4a3000); tc.attach(selected); }
+  else tc.detach();
+  $('selNone').style.display = selected ? 'none' : '';
+  $('selBox').style.display = selected ? '' : 'none';
+  if (selected){ const t = TYPES[selected.userData.type]; $('selName').textContent = `${t.name} · ${t.note}`; }
+}
+
+function setMode(mode){
+  tc.setMode(mode);
+  $('modeMove').classList.toggle('on', mode === 'translate');
+  $('modeRotate').classList.toggle('on', mode === 'rotate');
+}
+$('modeMove').onclick = () => setMode('translate');
+$('modeRotate').onclick = () => setMode('rotate');
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x:e.clientX, y:e.clientY, giz: tc.axis !== null }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX-down.x, e.clientY-down.y), giz = down.giz; down = null;
+  if (moved > 5 || giz) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pieces, false)[0];
+  select(hit ? hit.object : null);
+});
+
+function step(){ const v = $('snap').value; return v === 'off' ? 0.1 : +v; }
+function applySnap(){
+  const v = $('snap').value;
+  tc.setTranslationSnap(v === 'off' ? null : +v);
+  tc.setRotationSnap(+$('rotStep').value * D);
+}
+$('snap').onchange = () => { applySnap(); saveSettings(); };
+$('rotStep').onchange = () => { applySnap(); saveSettings(); };
+
+function moveSel(axis, dir){
+  if (!selected) return;
+  selected.position[axis] = +(selected.position[axis] + dir*step()).toFixed(4);
+  changed();
+}
+function rotSel(axis, dir){
+  if (!selected) return;
+  const ax = new THREE.Vector3(axis==='x'?1:0, axis==='y'?1:0, axis==='z'?1:0);
+  selected.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, dir * +$('rotStep').value * D));
+  changed();
+}
+document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { const [a,d] = b.dataset.move.split(','); moveSel(a, +d); });
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { const [a,d] = b.dataset.rot.split(','); rotSel(a, +d); });
+
+function dropToTable(m){
+  m.updateMatrixWorld(true);
+  const pts = TYPES[m.userData.type].pts; let mn = 1e9; const v = new THREE.Vector3();
+  for (const [x,y] of pts){ v.set(x,y,0).applyMatrix4(m.matrixWorld); mn = Math.min(mn, v.y); }
+  m.position.y = +(m.position.y - mn).toFixed(4);
+}
+$('standUp').onclick = () => { if (!selected) return; selected.quaternion.identity(); dropToTable(selected); changed(); };
+$('layFlat').onclick = () => { if (!selected) return; selected.quaternion.setFromEuler(new THREE.Euler(-90*D,0,0)); dropToTable(selected); changed(); };
+$('dropTable').onclick = () => { if (!selected) return; dropToTable(selected); changed(); };
+function duplicate(){
+  if (!selected) return;
+  const t = TYPES[selected.userData.type];
+  const off = new THREE.Vector3(t.w, 0, 0).applyQuaternion(selected.quaternion);
+  const p = selected.position.clone().add(off);
+  p.set(+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4));
+  const m = makePiece(selected.userData.type, p, selected.quaternion);
+  select(m); changed();
+}
+function deleteSel(){ if (!selected) return; const m = selected; select(null); removePiece(m); changed(); }
+$('dup').onclick = duplicate;
+$('del').onclick = deleteSel;
+
+let addCount = 0;
+function addNew(type){
+  const t = TYPES[type];
+  const x = ((addCount++ % 5) - 2) * 1.2;
+  const m = makePiece(type, new THREE.Vector3(x, t.h/2, 3));
+  select(m); setMode('translate'); changed();
+}
+
+/* ---------- history / saving ---------- */
+const r4 = n => +n.toFixed(4);
+function serialize(){
+  return pieces.map(m => ({ t:m.userData.type, p:m.position.toArray().map(r4), q:m.quaternion.toArray().map(n => +n.toFixed(6)) }));
+}
+function loadBuild(arr){
+  select(null);
+  while (pieces.length) removePiece(pieces[pieces.length-1]);
+  for (const d of (Array.isArray(arr) ? arr : [])) {
+    if (!TYPES[d.t] || !Array.isArray(d.p) || !Array.isArray(d.q)) continue;
+    makePiece(d.t, new THREE.Vector3(...d.p), new THREE.Quaternion(...d.q).normalize());
+  }
+  scheduleCalc(true);
+}
+let hist = [], hi = -1;
+function commit(){
+  const s = JSON.stringify(serialize());
+  if (hist[hi] === s) return;
+  hist = hist.slice(0, hi+1); hist.push(s);
+  if (hist.length > 150) hist.shift();
+  hi = hist.length - 1;
+  store.set('gb-build', s);
+  updateHistBtns();
+}
+function changed(){ scheduleCalc(); commit(); }
+function undo(){ if (hi > 0){ hi--; loadBuild(JSON.parse(hist[hi])); store.set('gb-build', hist[hi]); updateHistBtns(); } }
+function redo(){ if (hi < hist.length-1){ hi++; loadBuild(JSON.parse(hist[hi])); store.set('gb-build', hist[hi]); updateHistBtns(); } }
+function updateHistBtns(){ $('undo').disabled = hi <= 0; $('redo').disabled = hi >= hist.length-1; }
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('clearAll').onclick = () => { if (pieces.length && confirm('Remove every piece from the build?')) { loadBuild([]); commit(); } };
+
+/* ---------- example builds ---------- */
+function P(t, x,y,z, rx=0, ry=0, rz=0){
+  return { t, p:[x,y,z], q:new THREE.Quaternion().setFromEuler(new THREE.Euler(rx*D, ry*D, rz*D)).toArray() };
+}
+function PB(t, p, xAxis, yAxis){
+  const X = new THREE.Vector3(...xAxis).normalize(), Y = new THREE.Vector3(...yAxis).normalize(), Z = X.clone().cross(Y);
+  return { t, p, q:new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z)).toArray() };
+}
+function cubeTpl(){
+  const a = [];
+  for (const s of [-1,1]) for (const u of [-.5,.5]) for (const y of [.5,1.5]) {
+    a.push(P('square', u, y, s));
+    a.push(P('square', s, y, u, 0, 90, 0));
+  }
+  for (const x of [-.5,.5]) for (const z of [-.5,.5]) a.push(P('square', x, 2, z, -90, 0, 0));
+  return a;
+}
+function houseTpl(){
+  const a = [], s = Math.SQRT1_2;
+  for (const side of [-1,1]) for (const u of [-.5,.5]) {
+    a.push(P('square', u, .5, side));
+    a.push(P('square', side, .5, u, 0, 90, 0));
+  }
+  for (const z of [-1,1]) { a.push(P('tri', .5, 1.5, z)); a.push(P('tri', -.5, 1.5, z, 0, 0, 90)); }
+  for (const z of [-.5,.5]) {
+    a.push(PB('square', [ .5*s,  2-.5*s,  z], [0,0,1], [-s,s,0]));
+    a.push(PB('half',   [ 1.25*s,2-1.25*s,z], [0,0,1], [-s,s,0]));
+    a.push(PB('square', [-.5*s,  2-.5*s,  z], [0,0,1], [ s,s,0]));
+    a.push(PB('half',   [-1.25*s,2-1.25*s,z], [0,0,1], [ s,s,0]));
+  }
+  return a;
+}
+function loadTemplate(arr){
+  if (pieces.length && !confirm('Replace your current build with this example? (You can Undo.)')) return;
+  loadBuild(arr); commit();
+}
+$('tplCube').onclick = () => loadTemplate(cubeTpl());
+$('tplHouse').onclick = () => loadTemplate(houseTpl());
+
+/* ---------- enclosed-volume calculation (voxel flood fill) ---------- */
+const H = 1/8, X0 = -7, Y0 = 0, Z0 = -7;
+const NX = 14/H + 1, NY = 9/H + 1, NZ = 14/H + 1;
+const SY = NX, SZ = NX*NY, N = NX*NY*NZ;
+const TOL = 0.15; // icing allowance for gaps
+const solid = new Uint8Array(N), outside = new Uint8Array(N), queue = new Int32Array(N);
+
+const CX = Math.floor((NX-1)/4), CY = Math.floor((NY-1)/4), CZ = Math.floor((NZ-1)/4);
+const spaceMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.47,.47,.47),
+  new THREE.MeshStandardMaterial({ color:0x5aa8f0, transparent:true, opacity:.3, depthWrite:false, roughness:.6 }), CX*CY*CZ);
+spaceMesh.count = 0; spaceMesh.renderOrder = 2; scene.add(spaceMesh);
+
+let lastVol = 0, offBoard = false;
+function computeVolume(){
+  solid.fill(0); outside.fill(0);
+  const tableFloor = $('tableFloor').checked;
+  if (tableFloor) for (let k=0;k<NZ;k++) for (let i=0;i<NX;i++) solid[i + SZ*k] = 1;
+
+  const v = new THREE.Vector3(), nrm = new THREE.Vector3(), inv = new THREE.Matrix4();
+  offBoard = false;
+  for (const m of pieces){
+    m.updateMatrixWorld(true);
+    const T = TYPES[m.userData.type];
+    inv.copy(m.matrixWorld).invert(); const e = inv.elements;
+    nrm.set(0,0,1).transformDirection(m.matrixWorld);
+    const thick = H*Math.max(Math.abs(nrm.x), Math.abs(nrm.y), Math.abs(nrm.z))/2 + 1e-6; // thinnest band air cannot slip through
+    let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9;
+    for (const [x,y] of T.pts){
+      v.set(x,y,0).applyMatrix4(m.matrixWorld);
+      mnx=Math.min(mnx,v.x); mny=Math.min(mny,v.y); mnz=Math.min(mnz,v.z);
+      mxx=Math.max(mxx,v.x); mxy=Math.max(mxy,v.y); mxz=Math.max(mxz,v.z);
+    }
+    if (mnx < X0-.01 || mxx > -X0+.01 || mnz < Z0-.01 || mxz > -Z0+.01 || mxy > 9 || mny < -0.2) offBoard = true;
+    const pad = TOL + H;
+    const i0=Math.max(0,Math.floor((mnx-pad-X0)/H)), i1=Math.min(NX-1,Math.ceil((mxx+pad-X0)/H));
+    const j0=Math.max(0,Math.floor((mny-pad-Y0)/H)), j1=Math.min(NY-1,Math.ceil((mxy+pad-Y0)/H));
+    const k0=Math.max(0,Math.floor((mnz-pad-Z0)/H)), k1=Math.min(NZ-1,Math.ceil((mxz+pad-Z0)/H));
+    const edges = T.edges, ne = edges.length;
+    for (let k=k0;k<=k1;k++){ const z = Z0 + k*H;
+      for (let j=j0;j<=j1;j++){ const y = Y0 + j*H;
+        for (let i=i0;i<=i1;i++){ const x = X0 + i*H;
+          const lz = e[2]*x + e[6]*y + e[10]*z + e[14];
+          if (lz > thick || lz < -thick) continue;
+          const lx = e[0]*x + e[4]*y + e[8]*z + e[12];
+          const ly = e[1]*x + e[5]*y + e[9]*z + e[13];
+          let ok = true;
+          for (let q=0;q<ne;q++){ const ed = edges[q]; if (ed[0]*lx + ed[1]*ly + ed[2] > TOL){ ok = false; break; } }
+          if (ok) solid[i + SY*j + SZ*k] = 1;
+        }
+      }
+    }
+  }
+
+  // flood fill outside air from the edges of the work area
+  let qh = 0, qt = 0;
+  const seed = id => { if (!solid[id] && !outside[id]) { outside[id] = 1; queue[qt++] = id; } };
+  for (let k=0;k<NZ;k++) for (let j=0;j<NY;j++){ seed(SY*j+SZ*k); seed(NX-1+SY*j+SZ*k); }
+  for (let j=0;j<NY;j++) for (let i=0;i<NX;i++){ seed(i+SY*j); seed(i+SY*j+SZ*(NZ-1)); }
+  for (let k=0;k<NZ;k++) for (let i=0;i<NX;i++){ seed(i+SY*(NY-1)+SZ*k); if (!tableFloor) seed(i+SZ*k); }
+  while (qh < qt){
+    const id = queue[qh++];
+    const i = id % NX, j = ((id / NX) | 0) % NY, k = (id / SZ) | 0;
+    if (i > 0) seed(id-1); if (i < NX-1) seed(id+1);
+    if (j > 0) seed(id-SY); if (j < NY-1) seed(id+SY);
+    if (k > 0) seed(id-SZ); if (k < NZ-1) seed(id+SZ);
+  }
+
+  // count sealed space: each little grid cell touching sealed air counts for its corners that are not outside air
+  let inside = 0, cells = 0;
+  for (let id=0; id<N; id++) if (!solid[id] && !outside[id]) inside++;
+  if (inside > 0){
+    for (let k=0;k<NZ-1;k++) for (let j=0;j<NY-1;j++){
+      let id = SY*j + SZ*k;
+      for (let i=0;i<NX-1;i++, id++){
+        const c = [id, id+1, id+SY, id+SY+1, id+SZ, id+SZ+1, id+SZ+SY, id+SZ+SY+1];
+        let air = 0, out = 0;
+        for (let q=0;q<8;q++){ const n = c[q]; if (outside[n]) out++; else if (!solid[n]) air++; }
+        if (air) cells += (8 - out) / 8;
+      }
+    }
+  }
+  lastVol = cells * H*H*H;
+
+  // half-square cubes for the "enclosed space" display
+  let n = 0;
+  if (inside > 0 && $('showSpace').checked){
+    const mtx = new THREE.Matrix4();
+    for (let c=0;c<CZ;c++) for (let b=0;b<CY;b++) for (let a=0;a<CX;a++){
+      let cnt = 0;
+      for (let k=4*c+1;k<=4*c+3;k++) for (let j=4*b+1;j<=4*b+3;j++) for (let i=4*a+1;i<=4*a+3;i++){
+        const id = i + SY*j + SZ*k; if (!solid[id] && !outside[id]) cnt++;
+      }
+      if (cnt >= 14){ mtx.makeTranslation(X0+.5*a+.25, Y0+.5*b+.25, Z0+.5*c+.25); spaceMesh.setMatrixAt(n++, mtx); }
+    }
+  }
+  spaceMesh.count = n;
+  spaceMesh.instanceMatrix.needsUpdate = true;
+}
+
+let calcTimer = null;
+function scheduleCalc(now){
+  clearTimeout(calcTimer);
+  calcTimer = setTimeout(() => { computeVolume(); updateBudget(); }, now ? 0 : 140);
+  updateCounts();
+}
+
+/* ---------- budget display ---------- */
+function areaUsed(){ return pieces.reduce((s,m) => s + TYPES[m.userData.type].area, 0); }
+function scoreFor(squares, vol, aes){
+  const billed = Math.ceil(squares - 1e-9), volR = Math.round(vol*2)/2;
+  const cost = billed*10000, value = volR*100000, profit = value - cost;
+  const ok = aes !== '' && aes !== null && !isNaN(aes);
+  return { billed, volR, cost, value, profit, pct: ok ? aes*10 : null, final: ok ? profit*aes/10 : null };
+}
+function updateBudget(){
+  const area = areaUsed();
+  const aesRaw = $('aes').value;
+  const s = scoreFor(area, lastVol, aesRaw === '' ? null : Math.min(10, Math.max(0, +aesRaw)));
+  $('areaExact').textContent = fmt(area);
+  $('costCalc').textContent = `${fmt(area)} → ${s.billed} squares (rounded up) × $10,000`;
+  $('cost').textContent = money(s.cost);
+  $('volCalc').textContent = `≈${fmt(lastVol)} → ${s.volR} cubic GC (nearest ½) × $100,000`;
+  $('value').textContent = money(s.value);
+  const pe = $('profit'); pe.textContent = money(s.profit); pe.className = 'val ' + (s.profit < 0 ? 'neg' : s.profit > 0 ? 'pos' : '');
+  $('aesPct').textContent = s.pct === null ? '—' : fmt(s.pct,1) + '%';
+  const fe = $('final'); fe.textContent = s.final === null ? 'enter aesthetics' : money(s.final);
+  fe.className = 'val ' + (s.final === null ? 'muted' : s.final < 0 ? 'neg' : 'pos');
+  const st = $('status');
+  if (!pieces.length){ st.className = ''; st.textContent = 'Add some graham crackers to start.'; }
+  else if (s.volR === 0){ st.className = 'bad'; st.textContent = $('tableFloor').checked
+      ? 'No sealed space yet. Air is leaking in. Close every wall, gap and the roof.'
+      : 'No sealed space yet. Air is leaking in. Close every wall and the roof, and add a cracker floor.'; }
+  else { st.className = 'ok'; st.textContent = `Sealed! ${s.volR} cubic graham crackers of enclosed space. Value per square used: ${money(s.value / Math.max(1,s.billed))}.`; }
+  $('warn').style.display = offBoard ? 'block' : 'none';
+  $('f-auto').textContent = pieces.length ? `From your build: ${fmt(area)} → ${s.billed} squares` : '';
+}
+$('aes').oninput = () => { updateBudget(); saveSettings(); };
+$('tableFloor').onchange = () => { scheduleCalc(true); saveSettings(); };
+$('showSpace').onchange = () => { scheduleCalc(true); saveSettings(); };
+function applyXray(){ const on = $('xray').checked; for (const m of pieces){ m.material.transparent = on; m.material.opacity = on ? .35 : 1; m.material.depthWrite = !on; m.material.needsUpdate = true; } }
+$('xray').onchange = applyXray;
+
+function updateCounts(){
+  const c = {}; for (const m of pieces) c[m.userData.type] = (c[m.userData.type]||0) + 1;
+  const rows = Object.entries(TYPES).filter(([k]) => c[k]).map(([k,t]) =>
+    `<tr><td>${t.name} × ${c[k]}</td><td>${fmt(c[k]*t.area)} sq</td></tr>`);
+  rows.push(`<tr><td><b>Total (${pieces.length} pieces)</b></td><td><b>${fmt(areaUsed())} sq</b></td></tr>`);
+  $('counts').innerHTML = rows.join('');
+}
+
+function saveSettings(){
+  store.set('gb-settings', JSON.stringify({ snap:$('snap').value, rot:$('rotStep').value, table:$('tableFloor').checked, show:$('showSpace').checked, aes:$('aes').value }));
+}
+
+/* ---------- keyboard ---------- */
+window.addEventListener('keydown', e => {
+  if (!$('tab-build').classList.contains('active')) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key;
+  if (mod && k.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
+  if (mod && k.toLowerCase() === 'd'){ e.preventDefault(); duplicate(); return; }
+  if (mod) return;
+  const map = { ArrowLeft:['x',-1], ArrowRight:['x',1], ArrowUp: e.shiftKey ? ['y',1] : ['z',-1], ArrowDown: e.shiftKey ? ['y',-1] : ['z',1], PageUp:['y',1], PageDown:['y',-1] };
+  if (map[k] && selected){ e.preventDefault(); moveSel(...map[k]); return; }
+  if (k === 'Delete' || k === 'Backspace'){ if (selected){ e.preventDefault(); deleteSel(); } return; }
+  if (k === 'r' || k === 'R'){ rotSel('y', e.shiftKey ? -1 : 1); return; }
+  if (k === 'f' || k === 'F'){ rotSel('x', -1); return; }
+  if (k === 'm' || k === 'M'){ setMode('translate'); return; }
+  if (k === 't' || k === 'T'){ setMode('rotate'); return; }
+  if (k === 'Escape'){ select(null); }
+});
+
+/* ---------- files ---------- */
+function download(name, blob){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function teamSlug(){ const n = $('f-name').value.trim() || ('team-' + ($('f-num').value || 'x')); return n.replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-') || 'team'; }
+$('saveFile').onclick = () => download(`gingerbread-${teamSlug()}.json`,
+  new Blob([JSON.stringify({ app:'gingerbread-budget', version:1, build:serialize(), form:getForm(), aes:$('aes').value }, null, 1)], { type:'application/json' }));
+$('openFile').onclick = () => $('fileIn').click();
+$('fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    loadBuild(d.build || d); commit();
+    if (d.form) setForm(d.form);
+    if (d.aes !== undefined){ $('aes').value = d.aes; saveSettings(); }
+  } catch(err){ alert('That file could not be opened as a gingerbread build.'); }
+  e.target.value = '';
+};
+function snapshot(){
+  const was = selected; select(null); tc.visible = false;
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  tc.visible = true; if (was) select(was);
+  return url;
+}
+$('savePic').onclick = async () => { const blob = await (await fetch(snapshot())).blob(); download(`gingerbread-${teamSlug()}.png`, blob); };
+
+/* ---------- team form ---------- */
+const formIds = ['f-num','f-name','f-members','f-squares','f-space','f-look'];
+const rateHead = $('rateHead'), rateRow = $('rateRow');
+for (let t=1;t<=8;t++){
+  rateHead.insertAdjacentHTML('beforeend', `<th>Team ${t}</th>`);
+  rateRow.insertAdjacentHTML('beforeend', `<td><input type="number" min="1" max="10" step="1" data-rate="${t}" aria-label="Rating for team ${t}"></td>`);
+}
+function getForm(){
+  const f = {}; formIds.forEach(id => f[id] = $(id).value);
+  f.ratings = [...document.querySelectorAll('[data-rate]')].map(i => i.value);
+  return f;
+}
+function setForm(f){
+  formIds.forEach(id => { if (f[id] !== undefined) $(id).value = f[id]; });
+  if (Array.isArray(f.ratings)) document.querySelectorAll('[data-rate]').forEach((i,n) => i.value = f.ratings[n] ?? '');
+  store.set('gb-form', JSON.stringify(getForm()));
+}
+document.querySelectorAll('[data-f],[data-rate]').forEach(el => el.addEventListener('input', () => store.set('gb-form', JSON.stringify(getForm()))));
+
+/* ---------- scoreboard ---------- */
+const tbody = document.querySelector('#board tbody');
+for (let t=1;t<=8;t++){
+  tbody.insertAdjacentHTML('beforeend', `<tr data-team="${t}"><td><b>${t}</b></td>
+    <td><input data-k="name" aria-label="Team ${t} name"></td>
+    <td><input data-k="sq" type="number" min="0" step="0.25" aria-label="Team ${t} squares"></td>
+    <td><input data-k="vol" type="number" min="0" step="0.5" aria-label="Team ${t} space"></td>
+    <td><input data-k="aes" type="number" min="1" max="10" step="0.1" aria-label="Team ${t} aesthetics"></td>
+    <td class="num c-cost"></td><td class="num c-val"></td><td class="num c-prof"></td><td class="num c-fin"></td><td class="c-rank"></td></tr>`);
+}
+function boardData(){ return [...tbody.rows].map(r => Object.fromEntries([...r.querySelectorAll('input')].map(i => [i.dataset.k, i.value]))); }
+function updateBoard(){
+  const rows = [...tbody.rows], res = [];
+  rows.forEach((r,n) => {
+    const g = k => r.querySelector(`[data-k=${k}]`).value;
+    const has = g('sq') !== '' || g('vol') !== '';
+    const s = scoreFor(+g('sq')||0, +g('vol')||0, g('aes') === '' ? null : +g('aes'));
+    r.querySelector('.c-cost').textContent = has ? money(s.cost) : '';
+    r.querySelector('.c-val').textContent = has ? money(s.value) : '';
+    const p = r.querySelector('.c-prof'); p.textContent = has ? money(s.profit) : ''; p.className = 'num c-prof ' + (s.profit < 0 ? 'neg' : '');
+    r.querySelector('.c-fin').textContent = has && s.final !== null ? money(s.final) : '';
+    res.push({ r, v: has && s.final !== null ? s.final : null });
+  });
+  const ranked = res.filter(x => x.v !== null).sort((a,b) => b.v - a.v);
+  res.forEach(x => { x.r.querySelector('.c-rank').textContent = ''; x.r.classList.remove('first'); });
+  ranked.forEach((x,i) => { const rank = i > 0 && x.v === ranked[i-1].v ? ranked[i-1].rank : i+1; x.rank = rank;
+    x.r.querySelector('.c-rank').textContent = rank === 1 ? '🏆 1' : rank; if (rank === 1) x.r.classList.add('first'); });
+  store.set('gb-board', JSON.stringify(boardData()));
+}
+tbody.addEventListener('input', updateBoard);
+$('fillMine').onclick = () => {
+  const t = Math.round(+$('f-num').value);
+  if (!(t >= 1 && t <= 8)){ alert('Enter your team number (1–8) on the Team Form tab first.'); return; }
+  const r = tbody.rows[t-1], set = (k,v) => r.querySelector(`[data-k=${k}]`).value = v;
+  set('name', $('f-name').value); set('sq', Math.ceil(areaUsed()-1e-9)); set('vol', Math.round(lastVol*2)/2);
+  if ($('aes').value !== '') set('aes', $('aes').value);
+  updateBoard();
+};
+$('clearBoard').onclick = () => { if (confirm('Clear every row of the scoreboard?')) { tbody.querySelectorAll('input').forEach(i => i.value = ''); updateBoard(); } };
+
+/* ---------- print ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function buildPrint(){
+  const f = getForm(), area = areaUsed();
+  const s = scoreFor(area, lastVol, $('aes').value === '' ? null : +$('aes').value);
+  $('printSheet').innerHTML = `
+    <h1>Gingerbread House Competition</h1>
+    <div>Graham cracker square (rounded up) = $10,000 · Cubic graham cracker of enclosed space (nearest 0.5) = $100,000 · Aesthetics = class average (1–10) as a percentage</div>
+    <table>
+      <tr><th style="width:38%">Team Number</th><td>${esc(f['f-num'])}</td></tr>
+      <tr><th>Team Name</th><td>${esc(f['f-name'])}</td></tr>
+      <tr><th>Team Members' names</th><td>${esc(f['f-members']).replace(/\n/g,'<br>')}</td></tr>
+      <tr><th>How many graham cracker squares did your team need?</th><td>${esc(f['f-squares'] || (pieces.length ? s.billed : ''))}</td></tr>
+      <tr><th>How are you going to maximize the enclosed space?</th><td>${esc(f['f-space']).replace(/\n/g,'<br>')}</td></tr>
+      <tr><th>What are you planning to do to make your build look aesthetically pleasing?</th><td>${esc(f['f-look']).replace(/\n/g,'<br>')}</td></tr>
+    </table>
+    ${pieces.length ? `<img src="${snapshot()}" alt="3D model of the team's build">` : ''}
+    <table>
+      <tr><th>Squares used</th><th>Cost</th><th>Enclosed space</th><th>Value</th><th>Profit</th><th>Aesthetics</th><th>Final score</th></tr>
+      <tr><td>${fmt(area)} → ${s.billed}</td><td>${money(s.cost)}</td><td>${s.volR} cubic GC</td><td>${money(s.value)}</td><td>${money(s.profit)}</td>
+      <td>${s.pct === null ? '' : fmt(s.pct,1)+'%'}</td><td>${s.final === null ? '' : money(s.final)}</td></tr>
+    </table>
+    <div><b>Rating other teams for aesthetics</b> (1 to 10, where 10 is best)</div>
+    <table><tr>${[1,2,3,4,5,6,7,8].map(t => `<th>Team ${t}</th>`).join('')}</tr>
+      <tr>${f.ratings.map(v => `<td style="height:28px;text-align:center">${esc(v)}</td>`).join('')}</tr></table>`;
+}
+function doPrint(){ buildPrint(); setTimeout(() => window.print(), 50); }
+$('printBtn').onclick = doPrint; $('printBtn2').onclick = doPrint;
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'build') resize();
+  if (b.dataset.tab === 'form') updateBudget();
+});
+$('hintClose').onclick = () => { $('hint').style.display = 'none'; store.set('gb-hint', '0'); };
+
+/* ---------- restore saved state ---------- */
+try { const s = JSON.parse(store.get('gb-settings') || 'null'); if (s){ $('snap').value = s.snap; $('rotStep').value = s.rot; $('tableFloor').checked = s.table; $('showSpace').checked = s.show; $('aes').value = s.aes ?? ''; } } catch(e){}
+try { const f = JSON.parse(store.get('gb-form') || 'null'); if (f) setForm(f); } catch(e){}
+try { const b = JSON.parse(store.get('gb-board') || 'null'); if (Array.isArray(b)) [...tbody.rows].forEach((r,n) => r.querySelectorAll('input').forEach(i => i.value = b[n]?.[i.dataset.k] ?? '')); } catch(e){}
+if (store.get('gb-hint') === '0') $('hint').style.display = 'none';
+applySnap();
+let saved = null; try { saved = JSON.parse(store.get('gb-build') || 'null'); } catch(e){}
+loadBuild(saved || []);
+commit();
+updateBoard();
+resize();
+
+renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
